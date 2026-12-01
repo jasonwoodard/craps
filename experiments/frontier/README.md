@@ -2,7 +2,7 @@
 
 An experiment harness, separate from the engine. It imports `src/` and changes nothing in it.
 
-**Question:** among CATS-shaped right-side ladders, which configurations best trade lasting a three-hour session against being positioned for a top-5% result, without spending the night stuck in the Accumulator? Full spec and results: `docs/reqs/frontier-search.md`.
+**Question:** among CATS-shaped right-side ladders, which configurations best trade lasting a three-hour session against being positioned for a top-5% result, without spending the night stuck in the Accumulator? Spec and method: `docs/reqs/frontier-search.md`. Findings: `docs/frontier-search-findings.md`.
 
 ## Files
 
@@ -25,7 +25,7 @@ npx ts-node --transpile-only experiments/frontier/run.ts --stage A --sessions 25
 wait
 ```
 
-Flags: `--rolls 300`, `--bankroll 500`, `--table-min 15`, `--budget-sec N` (stop cleanly after N seconds), `--only <file>` (variant indexes to run), `--keep-finals` (store per-session results for bootstrap intervals).
+Flags: `--rolls 300`, `--bankroll 500`, `--table-min 15`, `--budget-sec N` (stop cleanly after N seconds), `--only <file>` (variant indexes to run), `--keep-finals` (store per-session results for bootstrap intervals), `--exits` (score the fixed exit-rule menu), `--out <dir>`.
 
 ## Seed blocks
 

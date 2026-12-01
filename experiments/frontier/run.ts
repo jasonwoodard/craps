@@ -6,7 +6,7 @@
  *   npx ts-node --transpile-only experiments/frontier/run.ts \
  *     --stage A --sessions 2500 --seed-base 1000000 \
  *     [--worker 0/2] [--budget-sec 540] [--only <file of variant indexes>] \
- *     [--rolls 300] [--bankroll 500] [--table-min 15] [--keep-finals]
+ *     [--rolls 300] [--bankroll 500] [--table-min 15] [--keep-finals] [--exits]
  *
  * Seed blocks (never reuse one across stages): A 1,000,000+, B 2,000,000+,
  * C 3,000,000+.
@@ -30,6 +30,7 @@ const tableMin = Number(arg('table-min', '15'));
 const [workerIdx, workerCount] = (arg('worker', '0/1')!).split('/').map(Number);
 const budgetSec = Number(arg('budget-sec', '0'));
 const keepFinals = process.argv.includes('--keep-finals');
+const scoreExits = process.argv.includes('--exits');
 const onlyFile = arg('only');
 const outDir = arg('out', path.join(__dirname, 'results', stage))!;
 
@@ -47,7 +48,7 @@ for (let idx = 0; idx < grid.length; idx++) {
   const file = path.join(outDir, `${String(idx).padStart(4, '0')}.json`);
   if (fs.existsSync(file)) { skipped++; continue; }
   if (budgetSec > 0 && (Date.now() - started) / 1000 > budgetSec) break;
-  const card = scoreVariant(grid[idx], { bankroll, rolls, seedBase, sessions }, keepFinals);
+  const card = scoreVariant(grid[idx], { bankroll, rolls, seedBase, sessions }, keepFinals, scoreExits);
   fs.writeFileSync(file + '.tmp', JSON.stringify({ idx, stage, seedBase, rolls, bankroll, ...card }));
   fs.renameSync(file + '.tmp', file);
   done++;

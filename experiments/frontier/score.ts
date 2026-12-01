@@ -53,6 +53,41 @@ export interface Scorecard {
   shiftsPer100: number;
   /** Sorted final P&L per session — kept only when requested (bootstrap). */
   finals?: number[];
+  /** Exit-rule scores — present only when requested (Stage C). */
+  exits?: Record<string, ExitScore>;
+}
+
+/** How one exit rule would have banked each session, scored after the fact. */
+export interface ExitScore {
+  /** Share of sessions in which the rule fired. */
+  fired: number;
+  meanPnl: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  /** Median rolls played (to the exit, or to session end if it never fired). */
+  medianRolls: number;
+}
+
+/**
+ * The fixed exit-rule menu. Rules are scored, never searched: each is a
+ * stopping time evaluated on the fully-played-out trajectory. Equity is
+ * rack + felt, so an exit mid-hand banks working bets at face value.
+ *
+ *   double / treble  leave the first time equity reaches 2x / 3x buy-in
+ *   trail            leave when equity falls a third of the buy-in below its peak
+ *   ratchet          once up a full buy-in, leave on giving back half of peak profit
+ */
+export const EXIT_RULES = ['double', 'treble', 'trail', 'ratchet'] as const;
+type ExitRule = typeof EXIT_RULES[number];
+
+function exitFires(rule: ExitRule, equity: number, peak: number, B: number): boolean {
+  switch (rule) {
+    case 'double': return equity >= 2 * B;
+    case 'treble': return equity >= 3 * B;
+    case 'trail': return equity <= peak - Math.round(B / 3);
+    case 'ratchet': return peak >= 2 * B && equity - B <= (peak - B) / 2;
+  }
 }
 
 const ACC = new Set(['accumulatorFull', 'accumulatorRegressed']);
@@ -65,7 +100,7 @@ function q(sorted: number[], p: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
 }
 
-export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinals = false): Scorecard {
+export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinals = false, scoreExits = false): Scorecard {
   const n = cfg.sessions;
   const finals: number[] = [];
   const peaks: number[] = [];
@@ -75,6 +110,8 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
   let survived = 0, totalRolls = 0, accRolls = 0, alphaRolls = 0, shifts = 0;
   let stuck = 0, reachMolly = 0, reachAlpha = 0, accSpells = 0, accEscapes = 0;
   let sum = 0, sumSq = 0;
+  const exitPnl: Record<string, number[]> = {}, exitRolls: Record<string, number[]> = {}, exitFired: Record<string, number> = {};
+  if (scoreExits) for (const rule of EXIT_RULES) { exitPnl[rule] = []; exitRolls[rule] = []; exitFired[rule] = 0; }
 
   for (let i = 0; i < n; i++) {
     const r = new CrapsEngine({
@@ -83,10 +120,16 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
     }).run();
 
     let peak = 0, prev = '', run = 0, longestAcc = 0, sawMolly = false, sawAlpha = false, equity = cfg.bankroll;
+    const exitAt: Record<string, { pnl: number; roll: number } | undefined> = {};
     for (const roll of r.rolls) {
       equity = roll.bankrollAfter + roll.tableLoadAfter;
       const pnl = equity - cfg.bankroll;
       if (pnl > peak) peak = pnl;
+      if (scoreExits) {
+        for (const rule of EXIT_RULES) {
+          if (!exitAt[rule] && exitFires(rule, equity, peak + cfg.bankroll, cfg.bankroll)) exitAt[rule] = { pnl, roll: roll.rollNumber };
+        }
+      }
       const stage = roll.stagePlayed ?? roll.stageName ?? '';
       const inAcc = ACC.has(stage);
       if (inAcc) {
@@ -105,6 +148,14 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
 
     const ruined = r.endedAtRuin === true;
     const pnl = equity - cfg.bankroll;
+    if (scoreExits) {
+      for (const rule of EXIT_RULES) {
+        const hit = exitAt[rule];
+        if (hit) exitFired[rule]++;
+        exitPnl[rule].push(hit ? hit.pnl : pnl);
+        exitRolls[rule].push(hit ? hit.roll : r.rollsPlayed);
+      }
+    }
     finals.push(pnl);
     peaks.push(peak);
     rollsPlayed.push(r.rollsPlayed);
@@ -122,6 +173,20 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
   const variance = Math.max(0, sumSq / n - mean * mean);
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const r4 = (x: number) => Math.round(x * 10000) / 10000;
+
+  let exits: Record<string, ExitScore> | undefined;
+  if (scoreExits) {
+    exits = {};
+    for (const rule of EXIT_RULES) {
+      const v = exitPnl[rule].sort(num), rl = exitRolls[rule].sort(num);
+      exits[rule] = {
+        fired: r4(exitFired[rule] / n),
+        meanPnl: r1(v.reduce((a, b) => a + b, 0) / n),
+        p50: Math.round(q(v, 0.5)), p95: Math.round(q(v, 0.95)), p99: Math.round(q(v, 0.99)),
+        medianRolls: Math.round(q(rl, 0.5)),
+      };
+    }
+  }
 
   return {
     id: variantId(params),
@@ -148,5 +213,6 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
     alphaShare: r4(alphaRolls / totalRolls),
     shiftsPer100: r1(100 * shifts / totalRolls),
     ...(keepFinals ? { finals } : {}),
+    ...(exits ? { exits } : {}),
   };
 }
