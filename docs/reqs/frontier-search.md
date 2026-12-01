@@ -1,6 +1,6 @@
 # Experiment Spec — Frontier Search (v1.1)
 
-*Status: **Stage A (screening) complete; awaiting review before Stage B.** Proposed home: `docs/reqs/frontier-search.md`; code in `experiments/frontier/`.*
+*Status: **Stages A and B complete; finalists to be chosen before Stage C.** Proposed home: `docs/reqs/frontier-search.md`; code in `experiments/frontier/`.*
 
 *v1.1 changes: Upside axis confirmed as P95; Accumulator style added as a knob; "shift budget" replaced by grind measures (§3.3), because the thing that makes a session not fun is being stuck in the Accumulator, not changing stages.*
 
@@ -189,3 +189,38 @@ Screening precision: the same CATS baseline scored about $150 apart in P95 on tw
 | Accumulator: pass + come, no odds | +10 points survival, −$180 P95, but **+11 points stuck-an-hour** and slower escapes |
 
 **Reading.** On the two chart axes alone, the pass-and-come Accumulator wins nearly everywhere (69 of 73 frontier points), because it bleeds slowly. It is also the grindiest fallback. Survival-versus-upside by itself rewards exactly the thing the experiment is trying to avoid, so Stage B candidates should be chosen on three measures: survival, P95, and stuck-an-hour.
+
+## 13. Stage B results (confirmation, 50,000 sessions per variant, fresh dice)
+
+**Selection.** From Stage A: standard gate shape only, two-seven-outs rule folded into "current", pass-with-odds Accumulator dropped (all three inert). Grind cap: stuck-an-hour ≤ 50% (decision: "half the time"), with a 3-point screening margin. Kept everything within screening noise of the survival/upside frontier: 52 variants plus the four CATS baselines.
+
+**Checks.** No positive means (−$50 to −$36). Selection shrinkage was small: P95 fell $66 on average from Stage A to Stage B, survival and grind did not move. 90% intervals: about ±$33 on P95, ±0.3 points on survival. 46 of 52 pass the 50% cap on fresh dice.
+
+**CATS baselines**
+
+| Entry | Survival | P95 | P99 | Median | P(double) | P(treble) | Stuck an hour | Time in alpha |
+|---|---|---|---|---|---|---|---|---|
+| Accumulator | 92% | +$533 | +$2,288 | −$86 | 5.1% | 3.4% | 86% | 4% |
+| Little Molly | 87% | +$1,216 | +$2,981 | −$157 | 8.0% | 5.8% | 75% | 9% |
+| 3-Pt Molly Tight | 76% | +$1,830 | +$3,533 | −$259 | 11.3% | 8.6% | 60% | 17% |
+| 3-Pt Molly Loose | 48% | +$2,290 | +$3,881 | −$483 | 15.2% | 12.1% | 22% | 35% |
+
+**Frontier under the 50% cap** (selected points; full table in `experiments/frontier/results/B.csv`)
+
+| Variant | Survival | P95 | P99 | Median | P(double) | P(treble) | Stuck an hour | Time in alpha |
+|---|---|---|---|---|---|---|---|---|
+| `tight\|1.3\|light\|1come\|cur\|passCome` | 93% | +$1,188 | +$2,209 | −$210 | 10.7% | 6.3% | 43% | 18% |
+| `tight\|1.3\|light\|2come\|sticky\|passCome` | 90% | +$1,409 | +$2,542 | −$237 | 11.7% | 7.6% | 49% | 19% |
+| `loose\|0.8\|light\|1come\|cur\|passCome` | 85% | +$1,524 | +$2,556 | −$277 | 14.1% | 9.2% | 48% | 31% |
+| `loose\|1.0\|light\|2come\|cur\|passCome` | 75% | +$1,727 | +$2,821 | −$334 | 15.4% | 10.6% | 36% | 34% |
+| `tight\|1.3\|standard\|2come\|cur\|p68` | 72% | +$1,898 | +$3,525 | −$285 | 12.1% | 9.2% | 48% | 19% |
+| `loose\|1.0\|standard\|2come\|cur\|passCome` | 61% | +$2,271 | +$3,856 | −$397 | 14.4% | 11.6% | 47% | 31% |
+| `loose\|1.3\|standard\|2come\|cur\|passCome` | 39% | +$2,399 | +$3,926 | −$489 | 16.4% | 13.1% | 7% | 45% |
+
+**Reading.**
+
+1. The gain is at the high-survival end. Against Accumulator-entry CATS at the same survival, the first row more than doubles P95, doubles the chance of doubling the buy-in, halves stuck-an-hour, and quadruples time in alpha. The price is the median night: −$210 against −$86.
+2. Against Little Molly entry the gain is smaller but real (85% / +$1,524 / 48% stuck against 87% / +$1,216 / 75%).
+3. In the middle and at the aggressive end, CATS is already close to the frontier. Tight-entry CATS (76% / +$1,830) is not beaten on survival and P95 by anything under the cap; the cap costs roughly $100–150 of P95 there in exchange for 12–24 points less grind. Loose-entry CATS sits on the frontier.
+4. Light odds cap the top: the light-odds variants have P99 near +$2,200–2,800 where standard odds reach +$3,500–3,900.
+5. Every variant tops out near P95 +$2,500 and P99 +$4,000. That ceiling is what 5x odds and a $500 buy-in can reach in 300 rolls.
