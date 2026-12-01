@@ -35,6 +35,31 @@ export interface LadderParams {
   comes: ComeProfile;
   stepDown: StepDownRule;
   accumulator: AccumulatorStyle;
+  /**
+   * Refinement: set the ladder directly as bankroll lines, in units relative
+   * to the Tight line, instead of through gateScale/gateShape. With
+   * entry = threePtMollyTight the Tight line is the buy-in itself, so these
+   * read as "units below / above where you start".
+   */
+  lines?: LadderLines;
+}
+
+export interface LadderLines {
+  /** Fallback line: units BELOW the Tight line at which you drop to the Accumulator. */
+  down: number;
+  /** Loose, Expanded, and Max lines: units ABOVE the Tight line. */
+  loose: number;
+  expanded: number;
+  max: number;
+}
+
+/** Little Molly gate used when lines are explicit; only differences between gates matter. */
+const LINES_BASE_UNITS = 5;
+
+/** Gates (profit above origin, in units) equivalent to a set of lines. */
+export function gatesFromLines(l: LadderLines): LadderGates {
+  const molly = LINES_BASE_UNITS + l.down;
+  return { little: LINES_BASE_UNITS, molly, loose: molly + l.loose, expanded: molly + l.expanded, max: molly + l.max };
 }
 
 export const DEFAULT_PARAMS: LadderParams = {
@@ -105,6 +130,10 @@ export function variantId(p: LadderParams): string {
   const c = { standard: '2come', twoPoint: '1come' }[p.comes];
   const sd = { current: 'cur', floorOnly: 'floor', sticky: 'sticky' }[p.stepDown];
   const a = { place68: 'p68', passOdds: 'passOdds', passCome: 'passCome' }[p.accumulator];
+  if (p.lines) {
+    const l = p.lines;
+    return [e, `-${l.down}/+${l.loose}/+${l.expanded}/+${l.max}`, p.odds, c, sd, a].join('|');
+  }
   return [e, p.gateScale.toFixed(1), sh, p.odds, c, sd, a].join('|');
 }
 
@@ -113,7 +142,7 @@ export function Ladder(params: Partial<LadderParams> = {}): StrategyDefinition {
   const p: LadderParams = { ...DEFAULT_PARAMS, ...params };
   const U = catsUnits(p.tableMin);
   const u = U.unit;
-  const g = gateUnits(p.gateScale, p.gateShape);
+  const g = p.lines ? gatesFromLines(p.lines) : gateUnits(p.gateScale, p.gateShape);
   const G_LITTLE = g.little * u;
   const G_MOLLY = g.molly * u;
   const G_LOOSE = g.loose * u;

@@ -2,7 +2,7 @@
 
 An experiment harness, separate from the engine. It imports `src/` and changes nothing in it.
 
-**Question:** among CATS-shaped right-side ladders, which configurations best trade lasting a three-hour session against being positioned for a top-5% result, without spending the night stuck in the Accumulator? Full spec and results: `docs/reqs/frontier-search.md`.
+**Question:** among CATS-shaped right-side ladders, which configurations best trade lasting a three-hour session against being positioned for a top-5% result, without spending the night stuck in the Accumulator? Spec and method: `docs/reqs/frontier-search.md`. Findings: `docs/frontier-search-findings.md`. Summary of what changed in CATS: `docs/cats-before-after.md`.
 
 ## Files
 
@@ -25,7 +25,7 @@ npx ts-node --transpile-only experiments/frontier/run.ts --stage A --sessions 25
 wait
 ```
 
-Flags: `--rolls 300`, `--bankroll 500`, `--table-min 15`, `--budget-sec N` (stop cleanly after N seconds), `--only <file>` (variant indexes to run), `--keep-finals` (store per-session results for bootstrap intervals).
+Flags: `--rolls 300`, `--bankroll 500`, `--table-min 15`, `--budget-sec N` (stop cleanly after N seconds), `--only <file>` (variant indexes to run), `--keep-finals` (store per-session results for bootstrap intervals), `--exits` (score the fixed exit-rule menu), `--bank` (score bank-and-reset at double), `--grid refine` (the 384-variant refinement grid), `--out <dir>`.
 
 ## Seed blocks
 
@@ -36,6 +36,8 @@ Each stage gets its own dice so a variant that got lucky once has to earn its pl
 | A. Screen | 1,000,000 |
 | B. Confirm | 2,000,000 |
 | C. Final | 3,000,000 |
+| Refine: screen / confirm | 4,000,000 / 5,000,000 |
+| Portability: $10 / $25 | 6,000,000 / 7,000,000 |
 
 Within a stage every variant plays the same dice: seed N gives the same rolls regardless of strategy.
 

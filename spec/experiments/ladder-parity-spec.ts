@@ -47,3 +47,29 @@ describe('Ladder parity with CATS', () => {
     expect(gateUnits(1, 'standard')).toEqual({ little: 7, molly: 15, loose: 20, expanded: 25, max: 40 });
   });
 });
+
+describe('Ladder lines (refinement parameterization)', () => {
+  const { gatesFromLines, Ladder: L } = require('../../experiments/frontier/ladder');
+  const { CrapsEngine: E } = require('../../src/engine/craps-engine');
+
+  function play(strategy: any, seed: number) {
+    return JSON.stringify(new E({ strategy, bankroll: 500, rolls: 300, seed, stopAtRuin: true }).run());
+  }
+
+  it('reproduces finalist A when given A\'s lines', () => {
+    // A: gate scale 1.3 -> gates 9/20/26/33/52u -> fallback 11u below Tight; +6/+13/+32 above.
+    const byScale = { entry: 'threePtMollyTight', gateScale: 1.3, odds: 'light', comes: 'twoPoint', accumulator: 'passCome' };
+    const byLines = { ...byScale, gateScale: 1, lines: { down: 11, loose: 6, expanded: 13, max: 32 } };
+    for (let seed = 0; seed < 50; seed++) {
+      expect(play(L(byScale), seed)).toBe(play(L(byLines), seed));
+    }
+  });
+
+  it('keeps explicit lines strictly ordered', () => {
+    const g = gatesFromLines({ down: 8, loose: 3, expanded: 7, max: 18 });
+    expect(g.little).toBeLessThan(g.molly);
+    expect(g.molly).toBeLessThan(g.loose);
+    expect(g.loose).toBeLessThan(g.expanded);
+    expect(g.expanded).toBeLessThan(g.max);
+  });
+});
