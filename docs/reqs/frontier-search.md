@@ -240,3 +240,30 @@ Results, dollar ladders, and limits: `docs/frontier-search-findings.md`. Data: `
 | E | `tight\|1.3\|std\|standard\|2come\|cur\|p68` |
 | F | `loose\|1.0\|std\|standard\|2come\|cur\|passCome` |
 | G | `loose\|1.3\|std\|standard\|2come\|cur\|passCome` |
+
+## 15. Refinement (X2)
+
+Stage C left one open question: finalist A sat at the largest gate scale tested, and gate scale moved the fallback line and the upper lines together. The refinement separates them.
+
+**Parameterization.** `LadderParams.lines` sets the ladder as bankroll lines in units relative to the Tight line: `down` (fallback line below), and `loose` / `expanded` / `max` (above). With a Tight entry the Tight line is the buy-in. A parity spec proves the lines form reproduces finalist A exactly.
+
+**Grid** (`buildRefineGrid`, 384 variants, all starting in Tight)
+
+| Knob | Values |
+|---|---|
+| Fallback line, units down | 8, 11, 14, 17, 20, 24 |
+| Upper lines, units up (Loose / Expanded / Max) | 3/7/18, 5/10/25 (CATS), 6/13/32 (finalist A), 8/16/40 |
+| Odds | Light, Standard |
+| Come bets | Standard, one throughout |
+| Step-down | Current, Sticky |
+| Fallback | Pass and come, Place 6/8 |
+
+**Passes.** Screen: 384 x 5,000 sessions, seed block 4,000,000+ (`results/R-A.csv`). Confirm: 28 x 50,000 on block 5,000,000+ (`results/R-B.csv`), restricted to CATS upper lines and the current step-down rule because neither knob moved the result. Two passes instead of three; the confirm pass is on unseen dice. The four CATS baselines were re-scored on the confirm block so every comparison shares dice.
+
+**Result.** The fallback line is a grind-for-survival dial and barely moves upside; upper-line spacing is immaterial. Two presets come out of it, "Long" (`-11`, light odds, one come) and "Tail" (`-17`, standard odds, two comes). See `docs/cats-before-after.md`.
+
+## 16. Bank-and-reset and portability
+
+**Bank-and-reset** (`--bank`). The first time bankroll reaches double the buy-in, pocket the profit, restart the ladder from the original buy-in, and play the remaining rolls on fresh dice (`seed + cycle x 50,000,000`). Pocketed money never returns to the table. Scored alongside play-on and the fixed exit menu, never searched.
+
+**Portability.** Long, Tail, two neighbors, and the four CATS baselines at $10 / $330 (seed block 6,000,000+) and $25 / $830 (7,000,000+), 50,000 sessions each (`results/portability.csv`). Buy-in held at 33 units. In units, results match the $15 table to within a few points.

@@ -30,6 +30,8 @@ export interface Scorecard {
   /** P(final P&L >= +1x buy-in) and >= +2x buy-in (doubled / trebled the money). */
   pDouble: number;
   pTreble: number;
+  /** Share of sessions finishing behind. */
+  pLoss: number;
   /** 95th percentile of the session's peak P&L. */
   peakP95: number;
   medianRolls: number;
@@ -55,7 +57,40 @@ export interface Scorecard {
   finals?: number[];
   /** Exit-rule scores — present only when requested (Stage C). */
   exits?: Record<string, ExitScore>;
+  /** Bank-and-reset scores — present only when requested. */
+  bank?: BankScore;
+  /** Sorted bank-and-reset night results — kept only with finals. */
+  bankFinals?: number[];
 }
+
+/**
+ * Bank-and-reset: the first time the bankroll reaches double the buy-in,
+ * pocket the profit and start the ladder again from the original buy-in,
+ * for whatever rolls remain. Pocketed money never returns to the table, so
+ * a night that has banked once cannot end below break-even. Repeats.
+ *
+ * Each restart plays fresh dice (seed + cycle * BANK_SEED_STRIDE). Banking
+ * mid-hand counts working bets at face value.
+ */
+export interface BankScore {
+  meanPnl: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  /** Share of nights that banked at least once. */
+  pBanked: number;
+  /** Share of nights that banked twice or more (at least trebled, in the pocket). */
+  pBankedTwice: number;
+  /** Share of nights finishing at least +1x / +2x buy-in. */
+  pDouble: number;
+  pTreble: number;
+  /** Share of nights finishing behind. */
+  pLoss: number;
+  /** Share of nights where the buy-in on the table was lost (pocket aside). */
+  pBust: number;
+}
+
+export const BANK_SEED_STRIDE = 50_000_000;
 
 /** How one exit rule would have banked each session, scored after the fact. */
 export interface ExitScore {
@@ -67,6 +102,9 @@ export interface ExitScore {
   p99: number;
   /** Median rolls played (to the exit, or to session end if it never fired). */
   medianRolls: number;
+  /** Share of sessions finishing behind / at least +1x buy-in under this rule. */
+  pLoss: number;
+  pDouble: number;
 }
 
 /**
@@ -100,7 +138,7 @@ function q(sorted: number[], p: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
 }
 
-export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinals = false, scoreExits = false): Scorecard {
+export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinals = false, scoreExits = false, scoreBank = false): Scorecard {
   const n = cfg.sessions;
   const finals: number[] = [];
   const peaks: number[] = [];
@@ -110,6 +148,8 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
   let survived = 0, totalRolls = 0, accRolls = 0, alphaRolls = 0, shifts = 0;
   let stuck = 0, reachMolly = 0, reachAlpha = 0, accSpells = 0, accEscapes = 0;
   let sum = 0, sumSq = 0;
+  const bankNights: number[] = [];
+  let banked1 = 0, banked2 = 0, bankBust = 0;
   const exitPnl: Record<string, number[]> = {}, exitRolls: Record<string, number[]> = {}, exitFired: Record<string, number> = {};
   if (scoreExits) for (const rule of EXIT_RULES) { exitPnl[rule] = []; exitRolls[rule] = []; exitFired[rule] = 0; }
 
@@ -148,6 +188,30 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
 
     const ruined = r.endedAtRuin === true;
     const pnl = equity - cfg.bankroll;
+    if (scoreBank) {
+      // Cycle 0 is the session just played; later cycles need fresh engines.
+      let pocket = 0, cycles = 0, rollsLeft = cfg.rolls, cur = r, night = 0, bust = false;
+      for (;;) {
+        let hit = -1, eqAtHit = 0, last = cfg.bankroll;
+        for (const roll of cur.rolls) {
+          last = roll.bankrollAfter + roll.tableLoadAfter;
+          if (last >= 2 * cfg.bankroll) { hit = roll.rollNumber; eqAtHit = last; break; }
+        }
+        if (hit === -1) { night = pocket + (last - cfg.bankroll); bust = cur.endedAtRuin === true; break; }
+        pocket += eqAtHit - cfg.bankroll;
+        cycles++;
+        rollsLeft -= hit;
+        if (rollsLeft <= 0) { night = pocket; break; }
+        cur = new CrapsEngine({
+          strategy: Ladder(params), bankroll: cfg.bankroll, rolls: rollsLeft,
+          seed: cfg.seedBase + i + cycles * BANK_SEED_STRIDE, stopAtRuin: true,
+        }).run();
+      }
+      bankNights.push(night);
+      if (cycles >= 1) banked1++;
+      if (cycles >= 2) banked2++;
+      if (bust) bankBust++;
+    }
     if (scoreExits) {
       for (const rule of EXIT_RULES) {
         const hit = exitAt[rule];
@@ -184,6 +248,8 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
         meanPnl: r1(v.reduce((a, b) => a + b, 0) / n),
         p50: Math.round(q(v, 0.5)), p95: Math.round(q(v, 0.95)), p99: Math.round(q(v, 0.99)),
         medianRolls: Math.round(q(rl, 0.5)),
+        pLoss: r4(v.filter(x => x < 0).length / n),
+        pDouble: r4(v.filter(x => x >= cfg.bankroll).length / n),
       };
     }
   }
@@ -201,6 +267,7 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
     p99: Math.round(q(finals, 0.99)),
     pDouble: r4(finals.filter(x => x >= cfg.bankroll).length / n),
     pTreble: r4(finals.filter(x => x >= 2 * cfg.bankroll).length / n),
+    pLoss: r4(finals.filter(x => x < 0).length / n),
     peakP95: Math.round(q(peaks, 0.95)),
     medianRolls: Math.round(q(rollsPlayed, 0.5)),
     medianRollsAtBust: bustRolls.length ? Math.round(q(bustRolls, 0.5)) : null,
@@ -214,5 +281,18 @@ export function scoreVariant(params: LadderParams, cfg: SessionConfig, keepFinal
     shiftsPer100: r1(100 * shifts / totalRolls),
     ...(keepFinals ? { finals } : {}),
     ...(exits ? { exits } : {}),
+    ...(scoreBank ? (() => {
+      const b = bankNights.sort(num);
+      const bank: BankScore = {
+        meanPnl: r1(b.reduce((x, y) => x + y, 0) / n),
+        p50: Math.round(q(b, 0.5)), p95: Math.round(q(b, 0.95)), p99: Math.round(q(b, 0.99)),
+        pBanked: r4(banked1 / n), pBankedTwice: r4(banked2 / n),
+        pDouble: r4(b.filter(x => x >= cfg.bankroll).length / n),
+        pTreble: r4(b.filter(x => x >= 2 * cfg.bankroll).length / n),
+        pLoss: r4(b.filter(x => x < 0).length / n),
+        pBust: r4(bankBust / n),
+      };
+      return keepFinals ? { bank, bankFinals: b } : { bank };
+    })() : {}),
   };
 }
