@@ -37,8 +37,8 @@ export class ComeBet extends PassLineBet {
     if (!oddsAmount) return 0;
     switch (point) {
       case 4: case 10: return oddsAmount * 2;
-      case 5: case 9:  return Math.floor(oddsAmount / 2) * 3;
-      case 6: case 8:  return Math.floor(oddsAmount / 5) * 6;
+      case 5: case 9:  return Math.floor(oddsAmount * 3 / 2);
+      case 6: case 8:  return Math.floor(oddsAmount * 6 / 5);
       default:         return 0;
     }
   }

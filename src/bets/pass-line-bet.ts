@@ -94,11 +94,11 @@ export class PassLineBet extends BaseBet {
         break;
       case 5:
       case 9:
-        return Math.floor(bet.oddsAmount / 2) * 3;
+        return Math.floor(bet.oddsAmount * 3 / 2);
         break;
       case 6:
       case 8:
-        return Math.floor(bet.oddsAmount / 5) * 6;
+        return Math.floor(bet.oddsAmount * 6 / 5);
         break;
       default:
         return 0;

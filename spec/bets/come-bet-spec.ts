@@ -116,6 +116,16 @@ describe('ComeBet', () => {
       expect(bet.payOut).toBe(85);
     });
 
+    it('should round odd-dollar come odds payouts down to the dollar, not the wager', () => {
+      const table = TableMaker.getTable().withPoint(6).value();
+      const bet = new ComeBet(15, playerId);
+      bet.point = 9;
+      bet.oddsAmount = 15;
+      bet.evaluateDiceRoll({ die1: 0, die2: 9, sum: 9 }, table);
+      // $15 flat + $22 odds (3:2 on $15 = $22.50, rounded down) = $37
+      expect(bet.payOut).toBe(37);
+    });
+
     it('should NOT win when the table point is rolled but not the come bet own point', () => {
       const table = TableMaker.getTable().withPoint(6).value();
       const bet = new ComeBet(10, playerId);
