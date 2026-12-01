@@ -51,6 +51,34 @@ describe("PassLineBet", () => {
     testOddsPay(10, 40);
   });
 
+  // Breakage: when true odds are not a whole dollar, the house pays the true
+  // amount rounded DOWN to the dollar — it does not round the wager down
+  // first. $15 odds on a 5 pays $22 (true $22.50), not $21.
+  it("should round odd-dollar odds payouts down to the dollar, not the wager", () => {
+    let testOddsPay = function(point: number, oddsAmount: number, payOut: number) {
+      let bet = new PassLineBet(15, "player1");
+      let table = TableMaker.getTable()
+        .withPoint(point)
+        .value();
+      bet.oddsAmount = oddsAmount;
+      expect(PassLineBet.computeOddsPayout(bet, table)).toBe(payOut);
+    };
+
+    // 3:2 on odd-dollar odds ($15-table 1x / 3x / 5x).
+    testOddsPay(5, 15, 22);   // true 22.50
+    testOddsPay(9, 45, 67);   // true 67.50
+    testOddsPay(5, 75, 112);  // true 112.50
+
+    // 6:5 on odds that are not a multiple of $5.
+    testOddsPay(6, 18, 21);   // true 21.60
+    testOddsPay(8, 12, 14);   // true 14.40
+
+    // Whole-dollar cases are unchanged.
+    testOddsPay(9, 30, 45);
+    testOddsPay(6, 75, 90);
+    testOddsPay(4, 15, 30);
+  });
+
   it("should payout for a 6 or 8", () => {
     let bet = new PassLineBet(10, "player1");
     let table = TableMaker.getTable()
